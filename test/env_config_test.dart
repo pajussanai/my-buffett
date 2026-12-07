@@ -92,4 +92,16 @@ void main() {
       }
     }
   });
+
+  test('운영 API 주소 형식(workers.dev https)은 Pages 설정에서 통과, http·경로 끝 /·쿼리는 설정 오류', () {
+    final pages = _read('app.pages.json');
+    AppConfig withApi(String url) => AppConfig(env: pages['APP_ENV'] as String, deploy: pages['APP_DEPLOY'] as String, apiBaseUrl: url);
+    expect(withApi('https://my-buffett-api.example-sub.workers.dev').problems, isEmpty);
+    expect(withApi('https://my-buffett-api.example-sub.workers.dev').apiConfigured, isTrue);
+    for (final bad in ['http://my-buffett-api.example-sub.workers.dev', 'https://my-buffett-api.example-sub.workers.dev/', 'https://x.workers.dev?a=1', 'http://127.0.0.1:8787']) {
+      expect(withApi(bad).problems, ['API_BASE_URL'], reason: bad);
+    }
+    // 현재 Pages 는 API 배포 전: 주소가 비어 있어 호출하지 않는다
+    expect(pages['API_BASE_URL'], '');
+  });
 }
