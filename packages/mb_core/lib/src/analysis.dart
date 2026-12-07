@@ -55,8 +55,12 @@ class HoldingRow {
     this.priceDate,
     this.priceStale = false,
     this.fxEstimated = false,
+    this.accountIds = const [],
   });
   final Asset asset;
+
+  /// 이 자산을 보유한 계좌(보유 수량이 있는 계좌만)
+  final List<String> accountIds;
   final AllocGroup group;
   final Decimal quantity;
 
@@ -77,6 +81,38 @@ class HoldingRow {
   final DateTime? priceDate;
   final bool priceStale;
   final bool fxEstimated;
+}
+
+/// 계좌별 자산 구성(computePortfolio 의 계좌 요약을 그대로 쓴다)
+class AccountRow {
+  const AccountRow({
+    required this.account,
+    required this.cashKrw,
+    required this.positionsValueKrw,
+    required this.unknownCount,
+    required this.holdingCount,
+    this.totalKrw,
+    this.weight,
+  });
+  final Account account;
+
+  /// 계좌 현금(원화 환산). 외화 현금의 환율이 없으면 null
+  final Decimal? cashKrw;
+
+  /// 평가가 확인된 보유분 합(예금·현금성 포함)
+  final Decimal positionsValueKrw;
+
+  /// 평가 미확인 보유분 수
+  final int unknownCount;
+
+  /// 보유 중인 자산 수
+  final int holdingCount;
+
+  /// 현금 + 확인된 평가액(현금을 환산하지 못하면 null)
+  final Decimal? totalKrw;
+
+  /// 확인된 총액 대비 비중
+  final Decimal? weight;
 }
 
 /// 자산군 한 줄
@@ -118,8 +154,12 @@ class PortfolioAnalysis {
     required this.groups,
     required this.priceAsOf,
     required this.fx,
+    this.accounts = const [],
   });
   final PortfolioReport report;
+
+  /// 계좌별 구성(등록 순서)
+  final List<AccountRow> accounts;
 
   /// 보유 중인 자산(평가액 큰 순, 평가 제외는 뒤)
   final List<HoldingRow> holdings;
@@ -186,6 +226,7 @@ PortfolioAnalysis analyzePortfolio({
       priceDate: d,
       priceStale: stale,
       fxEstimated: h.fxEstimated,
+      accountIds: [for (final p in open) p.accountId],
     ));
     final g = groups[group]!;
     if (value != null) {
@@ -225,7 +266,20 @@ PortfolioAnalysis analyzePortfolio({
     ));
   }
 
+  final accountRows = [
+    for (final s in report.accounts)
+      AccountRow(
+        account: s.account,
+        cashKrw: s.cashKrw,
+        positionsValueKrw: s.positionsValueKrw,
+        unknownCount: s.unknownValues,
+        holdingCount: s.positions.where((p) => p.isOpen).length,
+        totalKrw: s.totalKrw,
+        weight: s.totalKrw == null || total <= Decimal.zero ? null : _div(s.totalKrw!, total),
+      ),
+  ];
   return PortfolioAnalysis(
+    accounts: accountRows,
     report: report,
     holdings: rows,
     groups: AllocGroup.values.map((g) => groups[g]!).toList(),
@@ -241,6 +295,7 @@ enum SuggestionKind {
   reduce('투자 축소 검토'),
   maintain('유지'),
   cash('현금 비중 확보'),
+  watch('관망'),
   holdOff('보류(데이터 확인 필요)');
 
   const SuggestionKind(this.label);
@@ -315,6 +370,21 @@ SuggestionSet buildSuggestions({
     return '평가 손익 ${h.pnlKrw! >= Decimal.zero ? '+' : ''}${_w(h.pnlKrw!)}${h.returnRatio == null ? '' : '(${h.returnRatio! >= Decimal.zero ? '+' : ''}${_p(h.returnRatio!)})'}';
   }
 
+  /// 감축 검토 금액만큼 줄였을 때 실현될 손익(평가 손익률 × 금액, 참고). 손실이면 손실 확정을 분명히 알린다
+  String? realizeNote(String? id, Decimal amount) {
+    final h = rows[id];
+    if (h == null || h.pnlKrw == null || h.valueKrw == null || h.valueKrw! <= Decimal.zero) return null;
+    final est = (amount * h.pnlKrw! / h.valueKrw!).toDecimal(scaleOnInfinitePrecision: 6);
+    final base = pnlNote(id)!;
+    if (h.pnlKrw! < Decimal.zero) {
+      return '$base — 지금 줄이면 약 ${_w(-est)}의 손실이 확정(실현)돼요. 손실 확정 여부를 신중히 판단하세요';
+    }
+    if (h.pnlKrw! > Decimal.zero) {
+      return '$base — 줄이면 약 ${_w(est)}의 이익이 실현돼요(세금·수수료가 생길 수 있어요)';
+    }
+    return '$base — 줄여도 실현 손익은 거의 없어요';
+  }
+
   final items = <Suggestion>[];
   for (final a in r.assets) {
     final g = r.groups[a.group]!;
@@ -364,8 +434,21 @@ SuggestionSet buildSuggestions({
           else if (a.targetKrw != null)
             '현재 ${_w(a.currentKrw!)}가 목표 ${_w(a.targetKrw!)}(${_p(a.targetWeight!)})보다 ${_w(a.reduceReviewKrw)} 많아요',
           groupLine,
-          if (pnlNote(id) case final n?) '$n — 줄이면 손익이 실현돼요',
+          ?realizeNote(id, a.reduceReviewKrw),
           '자동으로 팔지 않아요. 검토용 금액이며 이번 달 예산과 별개예요',
+        ],
+      ));
+    }
+    if (!a.input.held && a.buyKrw == Decimal.zero && a.group != AllocGroup.cash) {
+      items.add(Suggestion(
+        kind: SuggestionKind.watch,
+        title: a.asset.name,
+        amountKrw: Decimal.zero,
+        assetId: id,
+        group: a.group,
+        reasons: [
+          a.note ?? '보유하지 않은 목표 종목이에요. 이번 달은 다른 자산군이 더 부족하거나 배분할 금액이 없어 매수하지 않아요',
+          groupLine,
         ],
       ));
     }
@@ -405,7 +488,7 @@ SuggestionSet buildSuggestions({
     ));
   }
 
-  const order = [SuggestionKind.buy, SuggestionKind.cash, SuggestionKind.reduce, SuggestionKind.maintain, SuggestionKind.holdOff];
+  const order = [SuggestionKind.buy, SuggestionKind.cash, SuggestionKind.reduce, SuggestionKind.maintain, SuggestionKind.watch, SuggestionKind.holdOff];
   items.sort((x, y) {
     final k = order.indexOf(x.kind).compareTo(order.indexOf(y.kind));
     return k != 0 ? k : y.amountKrw.compareTo(x.amountKrw);

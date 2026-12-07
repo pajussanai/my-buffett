@@ -63,7 +63,7 @@ class ApiException implements Exception {
         ApiErrorKind.notFound => '대상을 찾을 수 없어요(이미 삭제됐을 수 있어요).',
         ApiErrorKind.conflict => switch (field) {
             'duplicate' => '이미 같은 항목이 있어요.',
-            'in_use' => '거래 내역에서 사용 중이라 삭제할 수 없어요.',
+            'in_use' => '거래 기록이 있어 삭제할 수 없어요(삭제한 거래도 수정 이력으로 남아요). 계좌는 "사용 안 함"으로 바꿀 수 있고, 보유가 0인 자산은 분석·제안에 나오지 않아요.',
             'price_source_missing' => '수동 시세 입력은 서버 준비(마이그레이션 0006) 후에 쓸 수 있어요.',
             'insufficient_holdings' => '보유 수량보다 많이 매도한 기록이 생겨 저장하지 않았어요.',
             _ => '다른 데이터와 충돌했어요.',

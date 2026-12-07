@@ -110,7 +110,7 @@ class _AccountFormState extends State<_AccountForm> {
   }
 
   Future<void> _delete() async {
-    if (!await confirm(context, '계좌 삭제', '거래 내역이 없는 계좌만 삭제할 수 있어요. 거래가 있으면 "사용 안 함"으로 바꿔 주세요.')) return;
+    if (!await confirm(context, '계좌 삭제', '거래 기록이 한 번도 없는 계좌만 삭제할 수 있어요(삭제한 거래 포함). 거래가 있으면 "사용 안 함"으로 바꿔 주세요.')) return;
     final err = await widget.store.mutate((api) => api.deleteAccount(widget.account!.id!));
     if (!mounted) return;
     showResult(context, err, ok: '삭제했어요.');

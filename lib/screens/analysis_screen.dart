@@ -65,7 +65,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   const SectionTitle('자산 배분'),
                   _GroupChart(a: a, targetsSaved: widget.plans?.settings?.targets != null),
                   const SectionTitle('자산별 투자 성과'),
-                  _HoldingsTable(a: a),
+                  _HoldingsTable(a: a, accountName: (id) => store.account(id)?.name ?? '계좌'),
+                  const SectionTitle('계좌별 자산 구성'),
+                  _AccountsCard(a: a),
                   const SectionTitle('다음 달 투자 제안'),
                   _Suggestions(a: a, plans: widget.plans, onNavigate: widget.onNavigate),
                 ]);
@@ -316,8 +318,9 @@ class _GroupRowView extends StatelessWidget {
 
 /// 자산별 성과. 넓은 화면은 표, 좁은 화면은 카드 목록. 평가 제외 자산은 값 대신 상태를 쓴다(임의 현재가 없음)
 class _HoldingsTable extends StatelessWidget {
-  const _HoldingsTable({required this.a});
+  const _HoldingsTable({required this.a, required this.accountName});
   final PortfolioAnalysis a;
+  final String Function(String id) accountName;
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +335,7 @@ class _HoldingsTable extends StatelessWidget {
           child: Column(children: [
             for (final (i, h) in rows.indexed) ...[
               if (i > 0) const Divider(height: 1, color: Palette.line),
-              _HoldingTile(h: h),
+              _HoldingTile(h: h, accountName: accountName),
             ],
           ]),
         );
@@ -363,7 +366,7 @@ class _HoldingsTable extends StatelessWidget {
                 key: Key('holding-${h.asset.id}'),
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(children: [
-                  cell(_AssetName(h: h), flex: 4, right: false),
+                  cell(_AssetName(h: h, accounts: h.accountIds.map(accountName).join(', ')), flex: 4, right: false),
                   cell(Text(qty(h.quantity))),
                   cell(Text(h.avgPriceLocal == null ? '—' : money(h.avgPriceLocal!, h.asset.currency)), flex: 3),
                   cell(h.valueKrw == null ? _StatusChip(h.status) : Text(krw(h.valueKrw!), style: const TextStyle(fontWeight: FontWeight.w700)), flex: 3),
@@ -381,14 +384,18 @@ class _HoldingsTable extends StatelessWidget {
 }
 
 class _AssetName extends StatelessWidget {
-  const _AssetName({required this.h});
+  const _AssetName({required this.h, required this.accounts});
   final HoldingRow h;
+
+  /// 보유 계좌 이름(쉼표 구분)
+  final String accounts;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(h.asset.name, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
         Text(
           [
             h.group.label,
+            if (accounts.isNotEmpty) accounts,
             if (h.priceDate != null) '시세 ${ymdKo(h.priceDate!)}${h.priceStale ? '(오래됨)' : ''}',
             if (h.status == ValueStatus.principal) '원금 기준',
             if (h.fxEstimated) '환율 추정',
@@ -400,15 +407,16 @@ class _AssetName extends StatelessWidget {
 }
 
 class _HoldingTile extends StatelessWidget {
-  const _HoldingTile({required this.h});
+  const _HoldingTile({required this.h, required this.accountName});
   final HoldingRow h;
+  final String Function(String id) accountName;
   @override
   Widget build(BuildContext context) => Padding(
         key: Key('holding-${h.asset.id}'),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _AssetName(h: h)),
+            Expanded(child: _AssetName(h: h, accounts: h.accountIds.map(accountName).join(', '))),
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               h.valueKrw == null ? _StatusChip(h.status) : Text(krw(h.valueKrw!), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -580,6 +588,7 @@ class _SuggestionTile extends StatelessWidget {
         SuggestionKind.cash => (const Color(0xFFE8EEF0), const Color(0xFF2E4A55), Icons.savings_outlined),
         SuggestionKind.reduce => (Palette.goldSoft, const Color(0xFF7A5E28), Icons.remove_circle_outline),
         SuggestionKind.maintain => (const Color(0xFFF0F0EC), Palette.ink, Icons.pause_circle_outline),
+        SuggestionKind.watch => (const Color(0xFFF0F0EC), Palette.muted, Icons.visibility_outlined),
         SuggestionKind.holdOff => (const Color(0xFFF0F0EC), Palette.muted, Icons.help_outline),
       };
 
@@ -606,6 +615,53 @@ class _SuggestionTile extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         for (final r in s.reasons) Text('· $r', style: const TextStyle(fontSize: 12.5, color: Palette.muted)),
+      ]),
+    );
+  }
+}
+
+/// 계좌별 자산 구성: 현금 + 확인된 평가액 = 계좌 합계(대시보드 계좌별 현황과 같은 계산), 총액 대비 비중
+class _AccountsCard extends StatelessWidget {
+  const _AccountsCard({required this.a});
+  final PortfolioAnalysis a;
+
+  @override
+  Widget build(BuildContext context) {
+    if (a.accounts.isEmpty) {
+      return const NoticeCard(icon: Icons.account_balance_outlined, title: '등록한 계좌가 없어요', message: '포트폴리오 > 계좌에서 등록해 주세요.');
+    }
+    return Card(
+      key: const Key('accountsCard'),
+      child: Column(children: [
+        for (final (i, r) in a.accounts.indexed) ...[
+          if (i > 0) const Divider(height: 1, color: Palette.line),
+          Padding(
+            key: Key('acct-${r.account.id}'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.account.isActive ? r.account.name : '${r.account.name}(사용 안 함)',
+                      style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                  Text(
+                    [
+                      '${r.account.institution} · ${r.account.type.label}',
+                      '현금 ${r.cashKrw == null ? '환율 미확인' : krw(r.cashKrw!)}',
+                      '보유 ${r.holdingCount}개 ${krw(r.positionsValueKrw)}',
+                      if (r.unknownCount > 0) '평가 미확인 ${r.unknownCount}개',
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 12, color: r.unknownCount > 0 || r.cashKrw == null ? const Color(0xFF7A5E28) : Palette.muted),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(r.totalKrw == null ? '일부 미확인' : krw(r.totalKrw!), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(r.weight == null ? '—' : ratioPct(r.weight!), style: const TextStyle(fontSize: 12, color: Palette.muted)),
+              ]),
+            ]),
+          ),
+        ],
       ]),
     );
   }
