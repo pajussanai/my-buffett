@@ -110,3 +110,15 @@ Cloudflare Console에서 할 일은 없다. 배포·Secret은 아래 승인 후 
 ## 7. 커밋 상태
 
 변경은 로컬 커밋까지만 했고, **푸시하지 않았다.** 푸시하면 main 워크플로가 Pages를 다시 배포하므로, 운영 배포 승인 범위에 포함해 함께 진행한다.
+
+## 8. 운영 배포 결과 (2026-12-07, 사용자 승인 후)
+
+| 순서 | 결과 |
+|---|---|
+| 사전 확인 | Firebase 승인 도메인에 `pajussanai.github.io` 등록 확인(읽기). 운영 DB 지문 일치, mb_api 권한 점검 통과. 작업 트리 깨끗. |
+| 1. Worker 배포 | `my-buffett-api` 생성. 주소(배포 출력): `https://my-buffett-api.pajussanai-c79.workers.dev`. 바인딩은 공개 변수 2개뿐. |
+| Secret 등록 전 점검 | 15/15(인증 API는 500 `server_misconfigured`로 안전하게 실패). |
+| 2. Secret 등록 | `ALLOWED_UIDS`, `DATABASE_URL_API` (이름만 확인. 값은 표준 입력 Buffer로 전달, 출력 없음). |
+| 3. 배포 후 점검 | `--expect-configured` 15/15. |
+| 4. Pages 연결 | `env/app.pages.json` `API_BASE_URL` = 위 주소. 시험 기대값 갱신. |
+| 수집 Worker | `my-buffett-ingest` 수정 시각·Cron 4개·Secret 이름 3개 모두 배포 전과 같음. |

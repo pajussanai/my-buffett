@@ -101,7 +101,11 @@ void main() {
     for (final bad in ['http://my-buffett-api.example-sub.workers.dev', 'https://my-buffett-api.example-sub.workers.dev/', 'https://x.workers.dev?a=1', 'http://127.0.0.1:8787']) {
       expect(withApi(bad).problems, ['API_BASE_URL'], reason: bad);
     }
-    // 현재 Pages 는 API 배포 전: 주소가 비어 있어 호출하지 않는다
-    expect(pages['API_BASE_URL'], '');
+    // Pages 는 배포 결과로 확정된 운영 API(my-buffett-api, workers.dev) 주소만 쓴다. 앱 경로(/my-buffett/)·DEV 로컬 주소 없음
+    final api = pages['API_BASE_URL'] as String;
+    expect(api, 'https://my-buffett-api.pajussanai-c79.workers.dev');
+    expect(withApi(api).problems, isEmpty);
+    expect(api.contains('/my-buffett/'), isFalse);
+    expect(api, isNot(_read('app.dev.json')['API_BASE_URL']));
   });
 }

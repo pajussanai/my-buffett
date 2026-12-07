@@ -1,7 +1,7 @@
 {
   "APP_ENV": "prod",
   "APP_DEPLOY": "github-pages",
-  "API_BASE_URL": "",
+  "API_BASE_URL": "https://my-buffett-api.pajussanai-c79.workers.dev",
   "FIREBASE_WEB_API_KEY": "AIzaSyBofIePEVTqh8NEFUm7hxrlUPNj6DEAu1s",
   "FIREBASE_WEB_APP_ID": "1:1025168060096:web:dfb1823af43024b8a48725",
   "FIREBASE_MESSAGING_SENDER_ID": "1025168060096",

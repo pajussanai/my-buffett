@@ -1,14 +1,14 @@
-// 나만의 버핏 API — 운영(Production) 설정. 아직 배포하지 않는다(준비 파일).
+// 나만의 버핏 API — 운영(Production) 설정. 2026-12-07 첫 배포(사용자 승인).
 // 개발 설정(wrangler.jsonc)은 그대로 두고, 운영은 이 파일로만 배포한다:
-//   npx wrangler deploy -c wrangler.prod.jsonc        ← 사용자가 승인한 뒤에만
+//   npx wrangler deploy -c wrangler.prod.jsonc        ← 운영 변경이므로 사용자 승인 후에만
 //
-// 비밀값(이 파일·Git 에 넣지 않음, 배포 전에 `wrangler secret put <이름> -c wrangler.prod.jsonc` 로 등록):
+// 비밀값(이 파일·Git 에 넣지 않음, 등록: node scripts/prod-secrets.mjs put --approve-prod):
 //   DATABASE_URL_API  운영 Neon, mb_api 역할(LOGIN, 최소 권한) 연결 문자열
 //   ALLOWED_UIDS      운영 Firebase(my-buffett-prod) 허용 UID(쉼표 구분)
 //   등록 방법·BOM 주의: docs/github-pages-readiness-2026-12-07.md
 //
 // 공개 주소: workers_dev=true → https://my-buffett-api.<계정 하위 도메인>.workers.dev (무료).
-//   실제 주소는 배포 결과로만 확정한다(추측해서 적지 않음). 정식 도메인은 아직 고르지 않는다.
+//   배포 결과로 확정된 주소: https://my-buffett-api.pajussanai-c79.workers.dev (env/app.pages.json API_BASE_URL). 정식 도메인은 아직 고르지 않는다.
 // CORS: 정확한 출처만. GitHub Pages 앱(https://pajussanai.github.io/my-buffett/)의 출처 = https://pajussanai.github.io (경로 없음).
 //   "*" 금지, 다른 출처는 허용 헤더 없음 → 브라우저가 차단(시험으로 확인).
 {
