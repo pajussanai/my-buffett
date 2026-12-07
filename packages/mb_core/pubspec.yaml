@@ -1,0 +1,12 @@
+name: mb_core
+description: 나만의 버핏 공통 도메인 모델(순수 Dart, Flutter 의존 없음). 이후 계산 엔진이 들어간다.
+publish_to: 'none'
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.13.5
+dependencies:
+  decimal: ^3.2.7
+dev_dependencies:
+  test: ^1.31.1

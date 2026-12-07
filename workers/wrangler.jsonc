@@ -1,0 +1,20 @@
+// 나만의 버핏 API(Cloudflare Workers). 현재는 로컬 검증 단계: 배포하지 않는다.
+// 비밀값(ALLOWED_UIDS, DATABASE_URL_API)은 배포 단계에서 `wrangler secret put` 으로만 넣는다.
+// 로컬 실행용 값은 .dev.vars(git 제외)에 둔다.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-buffett-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    // Firebase 프로젝트 ID(공개값). 토큰 검증 기준: aud = 이 값, iss = https://securetoken.google.com/<이 값>.
+    // 비어 있으면 인증 API 는 500 server_misconfigured 로 안전하게 실패한다.
+    "FIREBASE_PROJECT_ID": "my-buffett-dev",
+    // CORS 허용 출처(공개값, 쉼표 구분, 정확한 출처만). 비어 있으면 CORS 헤더 없음.
+    // 로컬 개발은 .dev.vars(git 제외)에 ALLOWED_ORIGINS=http://localhost:5180 처럼 둔다.
+    "ALLOWED_ORIGINS": ""
+  }
+}

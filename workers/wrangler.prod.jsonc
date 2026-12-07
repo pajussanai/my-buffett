@@ -1,0 +1,28 @@
+// 나만의 버핏 API — 운영(Production) 설정. 아직 배포하지 않는다(준비 파일).
+// 개발 설정(wrangler.jsonc)은 그대로 두고, 운영은 이 파일로만 배포한다:
+//   npx wrangler deploy -c wrangler.prod.jsonc        ← 사용자가 승인한 뒤에만
+//
+// 비밀값(이 파일·Git 에 넣지 않음, 배포 전에 `wrangler secret put <이름> -c wrangler.prod.jsonc` 로 등록):
+//   DATABASE_URL_API  운영 Neon, mb_api 역할(LOGIN, 최소 권한) 연결 문자열
+//   ALLOWED_UIDS      운영 Firebase(my-buffett-prod) 허용 UID(쉼표 구분)
+//   등록 방법·BOM 주의: docs/github-pages-readiness-2026-12-07.md
+//
+// 공개 주소: workers_dev=true → https://my-buffett-api.<계정 하위 도메인>.workers.dev (무료).
+//   실제 주소는 배포 결과로만 확정한다(추측해서 적지 않음). 정식 도메인은 아직 고르지 않는다.
+// CORS: 정확한 출처만. GitHub Pages 출처는 https://<소유자>.github.io (경로 없음) — 저장소가 정해진 뒤 넣는다.
+//   비어 있으면 CORS 헤더가 없어 브라우저 호출이 막힌다(안전한 기본값). "*" 금지(시험으로 확인).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-buffett-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    // 운영 Firebase 프로젝트 ID(공개값). 토큰 aud·iss 기준.
+    "FIREBASE_PROJECT_ID": "my-buffett-prod",
+    // 운영 CORS 허용 출처(공개값, 쉼표 구분, 정확한 https 출처만). Pages 출처 확정 후 입력.
+    "ALLOWED_ORIGINS": ""
+  }
+}

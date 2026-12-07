@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="나만의 버핏 | My Buffett — Think Long. Invest Wisely. 개인 투자 포트폴리오 관리">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#143D2E">
+  <meta name="apple-mobile-web-app-title" content="나만의 버핏">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>나만의 버핏 | My Buffett</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <!--
+    앱 시작 실패 안내: Flutter 화면(flutter-view)이 뜨기 전에 오류가 나거나 20초가 지나도 화면이 없으면
+    빈 화면 대신 안내를 보여 준다(예: 빌드 파일 누락으로 FontManifest.json 을 못 읽는 경우).
+  -->
+  <script>
+    (function () {
+      var errors = [];
+      function started() { return !!document.querySelector('flutter-view, flt-glass-pane'); }
+      function show() {
+        if (started() || document.getElementById('mb-boot-error')) return;
+        var box = document.createElement('div');
+        box.id = 'mb-boot-error';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'max-width:520px;margin:15vh auto;padding:24px;font-family:sans-serif;background:#fff;' +
+          'border:1px solid #E2E2DC;border-radius:14px;color:#1B2420;line-height:1.5';
+        box.innerHTML = '<h2 style="margin:0 0 8px;font-size:18px">앱을 시작하지 못했어요</h2>' +
+          '<p style="margin:0 0 12px;font-size:14px">새로고침해 보세요. 계속되면 아래 오류 내용을 알려 주세요.</p>' +
+          '<pre style="white-space:pre-wrap;font-size:12px;color:#66706B;margin:0 0 12px"></pre>' +
+          '<button style="padding:8px 16px;border:0;border-radius:8px;background:#143D2E;color:#fff;cursor:pointer">새로고침</button>';
+        box.querySelector('pre').textContent = errors.length ? errors.slice(0, 3).join('\n') : '20초 안에 화면이 준비되지 않았어요.';
+        box.querySelector('button').onclick = function () { location.reload(); };
+        document.body.style.background = '#F7F6F2';
+        document.body.appendChild(box);
+      }
+      function record(msg) { if (started()) return; errors.push(String(msg).slice(0, 300)); setTimeout(show, 3000); }
+      window.addEventListener('error', function (e) { record(e.message || e); });
+      window.addEventListener('unhandledrejection', function (e) { record((e.reason && e.reason.message) || e.reason); });
+      setTimeout(show, 20000);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+// 수집 전용 Worker(mb-ingest). 사용자 API Worker(wrangler.jsonc)와 이름·진입점·비밀값을 나눈다.
+// 이번 단계(7-3.2)에서는 배포·Cron 활성화·비밀값 등록을 하지 않는다. 로컬 실행:
+//   npx wrangler dev -c wrangler.ingest.jsonc --local --test-scheduled --port 8788
+//   curl "http://127.0.0.1:8788/cdn-cgi/local/scheduled?cron=30+22+*+*+*"
+// 비밀값(배포 단계): DATABASE_URL_INGEST(mb_ingest 역할), ADMIN_TOKEN, DATAGOKR_KEY, TIINGO_KEY, KOREAEXIM_KEY(선택)
+// Cron 은 UTC. KST 일정과의 대응은 src/ingest/jobs.ts(시험으로 확인).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-buffett-ingest",
+  "main": "src/ingest/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "triggers": {
+    "crons": ["30 22 * * *", "10 0 * * *", "0 5 * * TUE-SAT", "0 23 * * MON-FRI"]
+  },
+  "vars": {
+    "FX_CURRENCIES": "USD,JPY,EUR"
+  }
+}

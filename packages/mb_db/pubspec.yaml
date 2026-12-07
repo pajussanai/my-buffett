@@ -1,0 +1,17 @@
+name: mb_db
+description: 나만의 버핏 Neon(Postgres) 접근 — 마이그레이션, 저장소(CRUD). 명령줄·GitHub Actions 전용(앱 번들에 넣지 않음).
+publish_to: 'none'
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  crypto: ^3.0.8
+  decimal: ^3.2.7
+  mb_core:
+    path: ../mb_core
+  postgres: ^3.7.0
+dev_dependencies:
+  test: ^1.31.1

@@ -1,0 +1,23 @@
+{
+  "name": "my-buffett-api",
+  "private": true,
+  "type": "module",
+  "description": "나만의 버핏 API (Cloudflare Workers). 로컬 검증 단계: 배포하지 않음.",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.2",
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.0.4",
+    "wrangler": "^4.168.0"
+  }
+}

@@ -1,0 +1,144 @@
+# My Buffett 웹 — 검사 → 빌드 → GitHub Pages 배포(검증 환경)
+#
+# - 검사(check)가 하나라도 실패하면 빌드·배포하지 않는다.
+# - base href 는 실제 저장소 이름에서 계산한다(<owner>.github.io 저장소면 "/", 아니면 "/<저장소>/"). 저장소 이름을 파일에 적지 않는다.
+# - 빌드 값은 env/app.pages.json(공개값: 운영 Firebase Web 설정, API 주소). 비밀값은 쓰지 않는다 → GitHub Secrets 불필요.
+# - 배포는 main 브랜치 push·수동 실행만. 풀 리퀘스트는 검사·빌드까지만.
+# - 권한: 기본 contents: read. 배포 작업에만 pages: write · id-token: write.
+# 저장소 설정: Settings → Pages → Build and deployment → Source = "GitHub Actions"(한 번만).
+name: web-pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # main 의 배포는 중간에 끊지 않는다
+
+env:
+  FLUTTER_VERSION: '3.47.7' # 로컬 개발 버전과 같게 유지
+  NODE_VERSION: '22'
+
+jobs:
+  check:
+    name: 검사(정적 분석·시험·비밀값)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: workers/package-lock.json
+      - name: 추적 파일 비밀값 검사
+        run: node tool/check-repo-secrets.mjs
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Flutter 정적 분석
+        run: flutter analyze
+      - name: Flutter 시험(환경 파일 분리 검사 포함)
+        run: flutter test
+      - name: mb_core 시험(DB 불필요)
+        working-directory: packages/mb_core
+        run: dart pub get && dart test
+      - name: mb_db 정적 분석 + DB 없는 시험(DB 시험은 실행하지 않음)
+        working-directory: packages/mb_db
+        run: dart pub get && dart analyze && dart test test/security_test.dart --plain-name "0008 목표 권한 표"
+      - name: Worker 의존성
+        working-directory: workers
+        run: npm ci
+      - name: Worker 타입 검사
+        working-directory: workers
+        run: npx tsc --noEmit -p .
+      - name: Worker 시험(외부 연결 시험 제외, 네트워크 차단)
+        working-directory: workers
+        run: npx vitest run
+
+  build:
+    name: 빌드(GitHub Pages)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: base href(실제 저장소 이름)
+        id: base
+        shell: bash
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          owner="${GITHUB_REPOSITORY_OWNER}"
+          if [ "${repo,,}" = "${owner,,}.github.io" ]; then href="/"; else href="/${repo}/"; fi
+          echo "href=${href}" >> "$GITHUB_OUTPUT"
+          echo "base href: ${href}"
+      - run: flutter pub get
+      - name: Flutter Web 빌드(env/app.pages.json)
+        run: flutter build web --release --dart-define-from-file=env/app.pages.json --base-href "${{ steps.base.outputs.href }}"
+      - name: 빌드 결과 검사(경로·폰트·환경 분리·비밀값·하위 경로 HTTP)
+        run: >-
+          node tool/check-web-build.mjs build/web
+          --base-href "${{ steps.base.outputs.href }}"
+          --project my-buffett-prod
+          --forbid-project my-buffett-dev
+      - name: 결과 요약
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### 웹 빌드"
+            echo "- 커밋: ${GITHUB_SHA::7}"
+            echo "- base href: ${{ steps.base.outputs.href }}"
+            echo "- 환경 파일: env/app.pages.json (APP_ENV=prod, APP_DEPLOY=github-pages)"
+            echo "- 결과: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: build/web
+
+  deploy:
+    name: 배포(GitHub Pages)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: 배포 결과
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### GitHub Pages 배포"
+            echo "- 주소: ${{ steps.deployment.outputs.page_url }}"
+            echo "- 결과: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
