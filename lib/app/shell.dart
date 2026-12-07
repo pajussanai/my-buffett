@@ -5,6 +5,7 @@ import '../data/plan_store.dart';
 import '../data/planning_api.dart';
 import '../data/portfolio_api.dart';
 import '../data/portfolio_store.dart';
+import '../screens/analysis_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/performance_screen.dart';
 import '../screens/plan_screen.dart';
@@ -71,13 +72,9 @@ class _AppShellState extends State<AppShell> {
 
   Widget _body() => switch (_menu) {
         Menu.dashboard => DashboardScreen(config: widget.config, onNavigate: _go, store: _store),
-        Menu.settings => SettingsScreen(config: widget.config, session: widget.session),
+        Menu.settings => SettingsScreen(config: widget.config, session: widget.session, plans: _plans),
         Menu.portfolio => PortfolioScreen(store: _store),
-        Menu.analysis => const PlannedScreen(
-            menu: '투자 분석',
-            phase: 'Phase 6 투자 분석·배분',
-            items: ['종목별 평가(근거 데이터·출처·기준일 표시)', '근거가 부족한 항목은 "데이터 부족"으로 표시', '암호화폐 별도 평가 체계', '포트폴리오 위험·상관관계'],
-          ),
+        Menu.analysis => AnalysisScreen(store: _store, plans: _plans, onNavigate: _go),
         Menu.plan => PlanScreen(portfolio: _store, plans: _plans),
         Menu.history => TransactionsScreen(store: _store),
         Menu.performance => PerformanceScreen(store: _store),

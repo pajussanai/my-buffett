@@ -4,6 +4,7 @@ import 'package:mb_core/mb_core.dart';
 
 import '../app/theme.dart';
 import '../data/plan_store.dart';
+import '../data/planning_api.dart' show InvestSettings;
 import '../widgets/common.dart';
 import '../widgets/format.dart';
 import '../widgets/store_view.dart';
@@ -16,7 +17,7 @@ class InvestSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _BudgetCard(store: store),
+        BudgetEditor(store: store),
         const SectionTitle('목표 자산 비중 · 위험 관리'),
         _TargetsRiskCard(store: store),
         const SectionTitle('종목별 목표 비중'),
@@ -43,14 +44,17 @@ class _MonthPicker extends StatelessWidget {
   }
 }
 
-class _BudgetCard extends StatefulWidget {
-  const _BudgetCard({required this.store});
+class BudgetEditor extends StatefulWidget {
+  const BudgetEditor({super.key, required this.store, this.onSaved});
   final PlanStore store;
+
+  /// 저장 성공 후(설정 화면에서 편집 칸을 닫는 데 쓴다)
+  final VoidCallback? onSaved;
   @override
-  State<_BudgetCard> createState() => _BudgetCardState();
+  State<BudgetEditor> createState() => _BudgetEditorState();
 }
 
-class _BudgetCardState extends State<_BudgetCard> {
+class _BudgetEditorState extends State<BudgetEditor> {
   final _form = GlobalKey<FormState>();
   late final _salary = TextEditingController(text: widget.store.settings?.salary?.toString() ?? '');
   late final _budget = TextEditingController(text: widget.store.settings?.budget?.toString() ?? '');
@@ -64,21 +68,28 @@ class _BudgetCardState extends State<_BudgetCard> {
     super.dispose();
   }
 
-  String? _won(String? v) {
+  /// 월 투자 예산은 필수(0원 가능). 월급은 비워 두면 "미설정"으로 저장한다(0원과 구분).
+  String? _won(String? v, {bool required = true}) {
     final t = v?.replaceAll(',', '').trim() ?? '';
-    if (t.isEmpty) return '입력해 주세요';
+    if (t.isEmpty) return required ? '입력해 주세요' : null;
     return RegExp(r'^\d{1,15}$').hasMatch(t) ? null : '원 단위 숫자만 입력해 주세요';
+  }
+
+  static Decimal? _parse(String s) {
+    final t = s.replaceAll(',', '').trim();
+    return t.isEmpty ? null : Decimal.parse(t);
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
-    final salary = Decimal.parse(_salary.text.replaceAll(',', '').trim());
-    final budget = Decimal.parse(_budget.text.replaceAll(',', '').trim());
+    final salary = _parse(_salary.text);
+    final budget = _parse(_budget.text);
     final err = await widget.store.mutate((a) => a.saveBudget(from: _from, salary: salary, budget: budget));
     if (!mounted) return;
     setState(() => _saving = false);
-    showResult(context, err);
+    showResult(context, err, ok: '월급·월 투자 예산을 저장했어요.');
+    if (err == null) widget.onSaved?.call();
   }
 
   @override
@@ -96,7 +107,9 @@ class _BudgetCardState extends State<_BudgetCard> {
             const Text('월급·월 투자 예산', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
-              s?.budget == null ? '아직 저장하지 않았어요(미설정).' : '현재 적용: ${ymdKo(s!.budgetFrom!).substring(0, 7)}부터 월 예산 ${krw(s.budget!)}',
+              s?.budgetFrom == null
+                  ? '아직 저장하지 않았어요(미설정).'
+                  : '현재 적용: ${ymdKo(s!.budgetFrom!).substring(0, 7)}부터 · 월급 ${s.salary == null ? '미설정' : krw(s.salary!)} · 월 예산 ${s.budget == null ? '미설정' : krw(s.budget!)}',
               style: const TextStyle(fontSize: 12, color: Palette.muted),
             ),
             const SizedBox(height: 12),
@@ -112,8 +125,8 @@ class _BudgetCardState extends State<_BudgetCard> {
                   key: const Key('salaryField'),
                   controller: _salary,
                   keyboardType: TextInputType.number,
-                  decoration: deco('월급(세후, 원)'),
-                  validator: _won,
+                  decoration: deco('월급(세후, 원)', helper: '비워 두면 미설정(0원과 구분)'),
+                  validator: (v) => _won(v, required: false),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -142,7 +155,7 @@ class _BudgetCardState extends State<_BudgetCard> {
                 key: const Key('saveBudget'),
                 style: FilledButton.styleFrom(backgroundColor: Palette.green800),
                 onPressed: _saving ? null : _save,
-                child: const Text('예산 저장'),
+                child: Text(_saving ? '저장 중…' : '예산 저장'),
               ),
             ),
           ]),
@@ -446,5 +459,36 @@ class _AssetTargetsCardState extends State<_AssetTargetsCard> {
         ]),
       ),
     );
+  }
+}
+
+/// 월급·월 투자 예산·투자 비율 요약(설정 화면과 투자 분석이 같은 PlanStore 값을 보여 준다).
+/// null 은 "미설정", 0 은 실제 0원으로 구분한다.
+class BudgetSummary extends StatelessWidget {
+  const BudgetSummary({super.key, required this.store});
+  final PlanStore store;
+
+  /// 투자 비율 = 월 예산 ÷ 월급. 둘 중 하나가 미설정이거나 월급이 0원이면 계산하지 않는다
+  static Decimal? ratio(InvestSettings? s) {
+    final salary = s?.salary, budget = s?.budget;
+    if (salary == null || budget == null || salary <= Decimal.zero) return null;
+    return (budget / salary).toDecimal(scaleOnInfinitePrecision: 6);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = store.settings;
+    final r = ratio(s);
+    final from = s?.budgetFrom == null ? null : '${ymdKo(s!.budgetFrom!).substring(0, 7)}부터 적용';
+    final ratioNote = switch (s) {
+      _ when r != null => '월급 중 투자에 쓰는 비율',
+      InvestSettings(salary: final v?) when v == Decimal.zero => '월급이 0원이라 계산하지 않아요',
+      _ => '월급과 월 예산을 모두 입력하면 계산해요',
+    };
+    return ResponsiveGrid(minItemWidth: 165, children: [
+      MetricCard(key: const Key('sumSalary'), label: '월급(세후, 고정)', value: s?.salary == null ? null : krw(s!.salary!), emptyText: '미설정', note: s?.salary == null ? null : from),
+      MetricCard(key: const Key('sumBudget'), label: '월 투자 예산(고정)', value: s?.budget == null ? null : krw(s!.budget!), emptyText: '미설정', note: s?.budget == null ? '월간 투자 계획에 필요해요' : from),
+      MetricCard(key: const Key('sumRatio'), label: '투자 비율(예산 ÷ 월급)', value: r == null ? null : ratioPct(r), emptyText: '계산 불가', note: ratioNote),
+    ]);
   }
 }

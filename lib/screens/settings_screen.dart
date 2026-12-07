@@ -6,25 +6,28 @@ import '../app/brand.dart';
 import '../app/config.dart';
 import '../app/theme.dart';
 import '../auth/auth_gate.dart';
+import '../data/plan_store.dart';
 import '../widgets/common.dart';
+import '../widgets/store_view.dart';
+import 'invest_settings.dart';
 
 /// 설정. 월급·예산은 사용자가 직접 입력하기 전까지 "미설정"(앱이 값을 가정하지 않는다).
+/// 월급·예산은 월간 투자 계획의 투자 설정과 같은 저장소(PlanStore → /settings)를 쓴다(따로 저장하지 않음).
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.config, required this.session});
+  const SettingsScreen({super.key, required this.config, required this.session, this.plans});
 
   final AppConfig config;
   final Session session;
+
+  /// 투자 설정 상태(서버 주소가 없으면 null)
+  final PlanStore? plans;
 
   @override
   Widget build(BuildContext context) => AppPage(
         title: '설정',
         children: [
           const SectionTitle('월급과 투자 예산'),
-          const ResponsiveGrid(children: [
-            MetricCard(label: '월급', emptyText: '미설정', note: '입력 기능은 Phase 3에서 연결돼요'),
-            MetricCard(label: '월 투자 예산(고정)', emptyText: '미설정', note: '바꾸면 적용 시작 월부터 반영돼요'),
-            MetricCard(label: '투자 여력(예산 ÷ 월급)', emptyText: '계산 불가', note: '두 값을 모두 입력하면 계산해요'),
-          ]),
+          BudgetSection(plans: plans),
           const SectionTitle('계정'),
           _AccountCard(session: session, showUid: !config.isProd),
           const SectionTitle('연결 상태'),
@@ -214,3 +217,82 @@ String _accessLabel(ApiErrorKind k) => switch (k) {
         ApiErrorKind.signedOut => '로그아웃됨',
         ApiErrorKind.invalidInput || ApiErrorKind.notFound || ApiErrorKind.conflict || ApiErrorKind.unexpected => '오류',
       };
+
+/// 설정 화면의 월급·월 투자 예산: 불러오기·오류·요약·수정(월간 투자 계획의 투자 설정과 같은 값·같은 저장 API)
+class BudgetSection extends StatefulWidget {
+  const BudgetSection({super.key, required this.plans});
+  final PlanStore? plans;
+
+  @override
+  State<BudgetSection> createState() => _BudgetSectionState();
+}
+
+class _BudgetSectionState extends State<BudgetSection> {
+  bool _editing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.plans;
+    if (p != null && p.isConfigured && p.settings == null && !p.loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => p.load());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.plans;
+    if (p == null || !p.isConfigured) {
+      return const NoticeCard(
+        key: Key('budgetServerNotReady'),
+        icon: Icons.cloud_off_outlined,
+        title: '서버 연결 전',
+        message: '서버 주소가 설정되면 월급과 월 투자 예산을 저장하고 불러올 수 있어요.',
+      );
+    }
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        if (p.settings == null && p.error != null && !p.loading) {
+          return NoticeCard(
+            key: const Key('budgetLoadError'),
+            icon: Icons.error_outline,
+            title: '월급·예산을 불러오지 못했어요',
+            message: p.error!.message,
+            action: TextButton(onPressed: p.load, child: const Text('다시 시도')),
+          );
+        }
+        if (p.settings == null) {
+          // 불러오는 동안에도 같은 자리·같은 높이의 카드(레이아웃이 튀지 않게)
+          return const ResponsiveGrid(key: Key('budgetLoading'), minItemWidth: 220, children: [
+            MetricCard(label: '월급(세후, 고정)', emptyText: '불러오는 중…'),
+            MetricCard(label: '월 투자 예산(고정)', emptyText: '불러오는 중…'),
+            MetricCard(label: '투자 비율(예산 ÷ 월급)', emptyText: '불러오는 중…'),
+          ]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          BudgetSummary(store: p),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: Text(
+                '${p.planMonth.year}년 ${p.planMonth.month}월 계획에 적용되는 값이에요. 월간 투자 계획 > 투자 설정과 같은 값이에요.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('editBudget'),
+              onPressed: () => setState(() => _editing = !_editing),
+              icon: Icon(_editing ? Icons.close : Icons.edit_outlined, size: 18),
+              label: Text(_editing ? '닫기' : '수정'),
+            ),
+          ]),
+          if (_editing) ...[
+            const SizedBox(height: 8),
+            BudgetEditor(store: p, onSaved: () => setState(() => _editing = false)),
+          ],
+        ]);
+      },
+    );
+  }
+}

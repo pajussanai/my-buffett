@@ -4,6 +4,7 @@ library;
 export 'src/enums.dart';
 export 'src/models.dart';
 export 'src/allocation.dart';
+export 'src/analysis.dart';
 export 'src/performance.dart';
 export 'src/portfolio.dart';
 export 'src/price_select.dart';
