@@ -90,3 +90,6 @@ db/backups/
 id_rsa*
 id_ecdsa*
 id_ed25519*
+
+# 개인 매체로 옮길 사본(비밀값·대화 기록 포함) — 절대 커밋 금지
+/willbemoved/
