@@ -210,6 +210,7 @@ void main() {
       final s = buildSuggestions(r: alloc, risk: risk);
       expect(s.items.where((i) => i.assetId == 'kr').single.kind, SuggestionKind.holdOff);
       expect(s.items.where((i) => i.assetId == 'kr2').single.kind, SuggestionKind.holdOff);
+      expect(s.items.where((i) => i.assetId == 'kr2').single.reasons.first, contains('가격·환율 미확인'), reason: '미보유 종목도 원인을 가격으로만 단정하지 않는다');
       expect(s.buyTotal, Decimal.zero);
       expect(s.buyTotal + s.cashReserve, d('1000000'));
     });

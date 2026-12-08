@@ -446,7 +446,7 @@ AllocationResult _finish(AllocationResult res, Decimal total, Decimal b, RiskSet
     }
     if (a.input.unknown) {
       a.action = PlanAction.holdOff;
-      a.note = a.input.held ? '가격·환율 미확인 — 계산에서 제외' : '가격 미확인 — 신규 매수 계산 불가';
+      a.note = a.input.held ? '가격·환율 미확인 — 계산에서 제외' : '가격·환율 미확인 — 신규 매수 계산 불가';
     } else if (a.buyKrw > Decimal.zero) {
       a.action = a.input.held ? PlanAction.increase : PlanAction.newEntry;
     } else {
