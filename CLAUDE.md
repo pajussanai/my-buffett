@@ -7,7 +7,7 @@ Claude Code 가 이 저장소에서 새 세션을 시작할 때 먼저 읽는 �
 개인 투자 관리 앱. 월급·고정 월 투자 예산 기준으로 보유 자산을 기록·평가하고, 다음 달 배분안(정보 제공용)을 만든다. 앱은 매매를 실행하지 않는다.
 
 - 구조(확정, 바꾸지 않음): **Flutter Web(GitHub Pages) → Firebase Authentication(ID 토큰) → Cloudflare Workers API → Neon PostgreSQL**
-- 운영 사이트: https://pajussanai.github.io/my-buffett/ (main 푸시 → `.github/workflows/pages.yml` 이 검사·빌드·배포)
+- 운영 사이트: https://pajussanai.github.io/my_buffet/ (main 푸시 → `.github/workflows/pages.yml` 이 검사·빌드·배포)
 - 운영 API Worker: `my-buffett-api` → https://my-buffett-api.pajussanai-c79.workers.dev (`workers/wrangler.prod.jsonc`)
 - 수집 Worker: `my-buffett-ingest`(Cron 4개: fx·us·kr·crypto), 운영 Neon 에 `mb_ingest` 역할로 쓴다
 - Firebase: 운영 `my-buffett-prod`, 개발 `my-buffett-dev`
@@ -33,11 +33,11 @@ flutter analyze && flutter test                       # 앱
 (cd packages/mb_core && dart analyze && dart test)    # 계산 엔진
 (cd packages/mb_db && dart analyze)                   # DB 패키지(DB 연결 시험은 별도)
 (cd workers && npx tsc --noEmit -p . && npx vitest run)   # Workers(실제 연결 시험 *-real 은 기본 제외)
-flutter build web --release --dart-define-from-file=env/app.pages.json --base-href /my-buffett/
-node tool/check-web-build.mjs build/web --base-href /my-buffett/ --project my-buffett-prod --forbid-project my-buffett-dev
+flutter build web --release --dart-define-from-file=env/app.pages.json --base-href /my_buffet/
+node tool/check-web-build.mjs build/web --base-href /my_buffet/ --project my-buffett-prod --forbid-project my-buffett-dev
 ```
 
-Windows Git Bash 에서 `/my-buffett/` 같은 인자는 경로로 바뀌므로 `MSYS_NO_PATHCONV=1` 을 앞에 붙인다.
+Windows Git Bash 에서 `/my_buffet/` 같은 인자는 경로로 바뀌므로 `MSYS_NO_PATHCONV=1` 을 앞에 붙인다.
 
 읽기 전용 운영 점검: `node workers/scripts/ops-status.mjs prod` · `node workers/scripts/ops-status.mjs ingest 2026-12-08` · `node workers/scripts/ops-status.mjs dev`
 

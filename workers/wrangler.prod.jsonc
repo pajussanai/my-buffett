@@ -9,7 +9,7 @@
 //
 // 공개 주소: workers_dev=true → https://my-buffett-api.<계정 하위 도메인>.workers.dev (무료).
 //   배포 결과로 확정된 주소: https://my-buffett-api.pajussanai-c79.workers.dev (env/app.pages.json API_BASE_URL). 정식 도메인은 아직 고르지 않는다.
-// CORS: 정확한 출처만. GitHub Pages 앱(https://pajussanai.github.io/my-buffett/)의 출처 = https://pajussanai.github.io (경로 없음).
+// CORS: 정확한 출처만. GitHub Pages 앱(https://pajussanai.github.io/my_buffet/)의 출처 = https://pajussanai.github.io (경로 없음).
 //   "*" 금지, 다른 출처는 허용 헤더 없음 → 브라우저가 차단(시험으로 확인).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
